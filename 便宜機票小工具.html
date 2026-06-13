@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✈️ 便宜機票小工具</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e88e5">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="便宜機票">
+<style>
+  :root{
+    --bg:#f2f6ff; --card:#ffffff; --card2:#e3ecfd;
+    --accent:#1e88e5; --accent2:#e08e00;
+    --text:#22304f; --muted:#64739b; --border:#cfdaf0;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+    background:
+      radial-gradient(1100px 550px at 85% -10%, rgba(30,136,229,.10), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(255,183,77,.12), transparent 60%),
+      linear-gradient(160deg,#dce9ff 0%,#f4f8ff 55%,#fff4de 100%);
+    background-attachment:fixed;
+    color:var(--text); min-height:100vh; padding:32px 16px 60px;
+  }
+  .wrap{max-width:860px; margin:0 auto;}
+  h1{
+    font-size:2rem; text-align:center; margin-bottom:6px; letter-spacing:.02em;
+    background:linear-gradient(90deg,#1565c0,#e08e00);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .sub{text-align:center; color:var(--muted); font-size:.9rem; margin-bottom:22px;}
+
+  /* 快速入口 */
+  .quick{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:26px;}
+  .quick a{
+    background:#fff; border:1px solid var(--border); color:var(--text);
+    padding:8px 16px; border-radius:99px; text-decoration:none; font-size:.85rem;
+    transition:.2s; box-shadow:0 2px 8px rgba(70,100,170,.08);
+  }
+  .quick a:hover{border-color:var(--accent); transform:translateY(-2px); box-shadow:0 6px 16px rgba(70,100,170,.18);}
+
+  /* 主面板 */
+  .panel{
+    background:rgba(255,255,255,.82); backdrop-filter:blur(10px);
+    border:1px solid rgba(120,150,210,.25); border-radius:20px;
+    padding:24px; box-shadow:0 16px 50px rgba(70,100,170,.16);
+  }
+
+  /* 頂列：行程／日期模式／人數／艙等 */
+  .bar{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:18px;}
+  .seg{display:inline-flex; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:3px;}
+  .seg button{
+    border:none; background:transparent; color:var(--muted); padding:8px 16px;
+    border-radius:9px; cursor:pointer; font-size:.9rem; font-weight:700; font-family:inherit; transition:.18s;
+  }
+  .seg button.on{background:var(--accent); color:#fff;}
+  .mini{
+    display:inline-flex; align-items:center; gap:4px; background:var(--bg);
+    border:1px solid var(--border); border-radius:12px; padding:0 10px; color:var(--muted); font-size:.9rem;
+  }
+  .mini select{
+    border:none; background:transparent; padding:10px 2px; color:var(--text);
+    font-size:.9rem; font-family:inherit; cursor:pointer; outline:none;
+  }
+  .mini select option{background:#fff; color:var(--text);}
+
+  /* 人數步進器 */
+  .stepper{gap:8px; padding:5px 12px;}
+  .stepper button{
+    width:30px; height:30px; border-radius:8px; border:1px solid var(--border);
+    background:#fff; color:var(--accent); font-size:1.1rem; font-weight:700;
+    cursor:pointer; line-height:1; transition:.15s;
+  }
+  .stepper button:hover{border-color:var(--accent); background:var(--card2);}
+  .stepper b{min-width:22px; text-align:center; font-size:1rem; color:var(--text);}
+
+  /* 出發地・目的地（自動完成） */
+  .route{display:flex; gap:8px; align-items:center; margin-bottom:18px; flex-wrap:wrap;}
+  .apWrap{position:relative; flex:1; min-width:230px;}
+  .apIco{position:absolute; left:13px; top:50%; transform:translateY(-50%); font-size:1rem; pointer-events:none;}
+  .apWrap input{
+    width:100%; padding:13px 12px 13px 40px; border-radius:12px; font-size:.95rem;
+    border:1px solid var(--border); background:#fff; color:var(--text); font-family:inherit;
+  }
+  .apWrap input:focus{outline:2px solid var(--accent); border-color:transparent;}
+  .apWrap input::placeholder{color:#9aa8cc;}
+  .swap{
+    width:42px; height:42px; border-radius:50%; border:1px solid var(--border);
+    background:#fff; color:var(--accent); font-size:1.15rem; cursor:pointer; transition:.2s;
+    flex-shrink:0;
+  }
+  .swap:hover{border-color:var(--accent); transform:rotate(180deg);}
+  .dd{
+    position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:60;
+    background:#fff; border:1px solid var(--border); border-radius:12px;
+    max-height:380px; overflow-y:auto; box-shadow:0 14px 36px rgba(70,100,170,.25);
+  }
+  .cityGrid{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px 10px 10px;}
+  .cityChip{
+    padding:9px 6px; border:none; background:transparent; border-radius:8px;
+    color:var(--text); font-size:.9rem; cursor:pointer; text-align:center; font-family:inherit; transition:.12s;
+  }
+  .cityChip:hover{background:var(--card2); color:var(--accent);}
+  .ddBack{
+    display:flex; align-items:center; gap:10px; padding:10px 14px;
+    border-bottom:1px solid var(--border); font-weight:700; font-size:.95rem;
+    position:sticky; top:0; background:#fff; z-index:1;
+  }
+  .ddBack button{
+    border:1px solid var(--border); background:var(--bg); border-radius:8px;
+    padding:5px 12px; cursor:pointer; color:var(--accent); font-family:inherit; font-size:.85rem;
+  }
+  .ddBack button:hover{border-color:var(--accent);}
+  .ddBack small{color:var(--muted); font-weight:400;}
+  .it.metro .nm{color:var(--accent); font-weight:700;}
+  .dd .grp{
+    display:flex; align-items:center; gap:7px; padding:10px 14px 5px;
+    font-size:.8rem; color:var(--text); font-weight:700; border-top:1px solid var(--border);
+  }
+  .dd .grp small{color:var(--muted); font-weight:400; font-size:.72rem;}
+  .dd .grp:first-child{border-top:none;}
+  .dd .it{display:flex; align-items:center; gap:11px; padding:9px 14px 9px 26px; cursor:pointer;}
+  .dd .it:hover,.dd .it.act{background:var(--card2);}
+  .dd .nm{display:flex; flex-direction:column; line-height:1.3; font-size:.92rem;}
+  .dd .nm small{color:var(--muted); font-size:.72rem;}
+  .dd .code{margin-left:auto; color:var(--accent); font-weight:700; font-family:Consolas,monospace; font-size:.88rem;}
+  .hide{display:none !important;}
+
+  /* 合併日曆 */
+  #boxCal{margin-bottom:6px;}
+  label{display:block; font-size:.8rem; color:var(--muted); margin-bottom:6px;}
+  .cal{
+    background:#fff; border:1px solid var(--border); border-radius:16px;
+    padding:16px; max-width:460px; margin:0 auto;
+  }
+  .calHead{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+  .calHead b{font-size:1rem; letter-spacing:.05em;}
+  .calHead button{
+    background:var(--bg); color:var(--text); border:1px solid var(--border);
+    border-radius:10px; width:38px; height:34px; cursor:pointer; font-size:1.05rem; transition:.15s;
+  }
+  .calHead button:hover{border-color:var(--accent); color:var(--accent);}
+  .calGrid{display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center;}
+  .dow{color:var(--muted); font-size:.74rem; padding:4px 0;}
+  .day{
+    padding:9px 0; border-radius:9px; border:none; background:transparent;
+    color:var(--text); cursor:pointer; font-size:.9rem; font-family:inherit; transition:.12s;
+  }
+  .day:hover{background:var(--card2);}
+  .day.off{color:#b9c4de; cursor:default; background:transparent;}
+  .day.sel{background:var(--accent); color:#fff; font-weight:700; box-shadow:0 0 12px rgba(30,136,229,.4);}
+  .day.mid{background:rgba(30,136,229,.14); border-radius:0;}
+  .calSum{margin-top:12px; text-align:center; font-size:.92rem; color:var(--muted);}
+  .calSum b{color:var(--accent2);}
+
+  /* 整月模式列 */
+  .monthRow{display:flex; gap:14px; flex-wrap:wrap; margin-bottom:6px;}
+  .monthRow > div{flex:1; min-width:180px; max-width:300px;}
+  .monthRow input{
+    width:100%; padding:12px; border-radius:12px; font-size:.95rem;
+    border:1px solid var(--border); background:#fff; color:var(--text); font-family:inherit;
+  }
+  .monthRow input:focus{outline:2px solid var(--accent);}
+
+  /* CTA */
+  .go{
+    width:100%; margin-top:18px; padding:15px; border:none; border-radius:14px;
+    background:linear-gradient(90deg,#1e88e5,#5e8bff); color:#fff;
+    font-size:1.08rem; font-weight:700; font-family:inherit; cursor:pointer; transition:.2s;
+    box-shadow:0 8px 24px rgba(30,136,229,.3);
+  }
+  .go:hover{filter:brightness(1.06); transform:translateY(-1px); box-shadow:0 12px 30px rgba(30,136,229,.4);}
+  .err{color:#d32f2f; font-size:.85rem; margin-top:10px; text-align:center;}
+
+  /* 結果卡片 */
+  #results{margin-top:26px;}
+  #results h2{margin:4px 0 14px; font-size:1.08rem;}
+  .site{
+    background:rgba(255,255,255,.85); border:1px solid var(--border); border-radius:16px;
+    padding:16px 18px; margin-bottom:12px; display:flex; gap:14px;
+    align-items:center; flex-wrap:wrap; transition:.2s;
+  }
+  .site:hover{border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 20px rgba(70,100,170,.15);}
+  .site .ico{
+    width:46px; height:46px; border-radius:50%; background:var(--bg);
+    display:flex; align-items:center; justify-content:center; font-size:1.4rem; flex-shrink:0;
+  }
+  .site .info{flex:1; min-width:220px;}
+  .site .info b{font-size:1.02rem;}
+  .site .info p{color:var(--muted); font-size:.82rem; margin-top:3px; line-height:1.5;}
+  .site a.btn{
+    background:#ffd54f; color:#5a4300; font-weight:700; text-decoration:none;
+    padding:11px 20px; border-radius:11px; white-space:nowrap; transition:.2s;
+    box-shadow:0 4px 12px rgba(224,142,0,.25);
+  }
+  .site a.btn:hover{filter:brightness(1.05); transform:translateY(-1px);}
+
+  /* 攻略 */
+  .tips{
+    margin-top:30px; background:rgba(255,255,255,.85); border:1px solid var(--border);
+    border-radius:16px; padding:22px;
+  }
+  .tips h2{font-size:1.08rem; color:var(--accent2); margin-bottom:12px;}
+  .tips p{font-size:.88rem; color:var(--muted); line-height:1.85; margin-bottom:8px;}
+  .tips b{color:var(--text);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>✈️ 便宜機票小工具</h1>
+  <p class="sub">一次比價 Skyscanner・Google Flights・Trip.com｜單程／來回｜指定日期或整月彈性</p>
+
+  <div class="quick">
+    <a href="https://www.skyscanner.com.tw" target="_blank">🔵 Skyscanner</a>
+    <a href="https://www.google.com/travel/flights?hl=zh-TW" target="_blank">🌈 Google Flights</a>
+    <a href="https://tw.trip.com/flights/" target="_blank">🟠 Trip.com</a>
+  </div>
+
+  <div class="panel">
+    <div class="bar">
+      <div class="seg" id="tripSeg">
+        <button data-v="rt" class="on">🔁 來回</button>
+        <button data-v="ow">➡️ 單程</button>
+      </div>
+      <div class="seg" id="dateSeg">
+        <button data-v="exact" class="on">📅 指定日期</button>
+        <button data-v="month">🗓️ 整月彈性</button>
+      </div>
+      <div class="mini stepper">👤
+        <button type="button" id="adMinus" title="減少人數">−</button>
+        <b id="adVal">1</b>
+        <button type="button" id="adPlus" title="增加人數">＋</button>
+        <span>人</span>
+      </div>
+      <div class="mini">💺
+        <select id="cabin">
+          <option value="economy">經濟艙</option>
+          <option value="premiumeconomy">豪華經濟艙</option>
+          <option value="business">商務艙</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="route">
+      <div class="apWrap" id="apFrom">
+        <span class="apIco">🛫</span>
+        <input placeholder="出發地：輸入城市或機場名稱" autocomplete="off">
+        <div class="dd hide"></div>
+      </div>
+      <button class="swap" id="swapBtn" title="交換出發地與目的地">⇄</button>
+      <div class="apWrap" id="apTo">
+        <span class="apIco">🛬</span>
+        <input placeholder="目的地：輸入城市或機場名稱" autocomplete="off">
+        <div class="dd hide"></div>
+      </div>
+    </div>
+
+    <div id="boxCal">
+      <label id="calLabel">選擇日期</label>
+      <div class="cal">
+        <div class="calHead">
+          <button type="button" id="calPrev">‹</button>
+          <b id="calTitle"></b>
+          <button type="button" id="calNext">›</button>
+        </div>
+        <div class="calGrid" id="calGrid"></div>
+        <div class="calSum" id="calSum"></div>
+      </div>
+      <input type="hidden" id="depDate">
+      <input type="hidden" id="retDate">
+    </div>
+
+    <div class="monthRow">
+      <div id="boxMonth" class="hide">
+        <label>出發月份（Skyscanner 整月低價圖）</label>
+        <input type="month" id="month">
+      </div>
+    </div>
+
+    <button class="go" onclick="search()">🔍 搜尋最便宜機票</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="tips">
+    <h2>💡 各網站撿便宜攻略</h2>
+    <p><b>Skyscanner：</b>整月模式會直接打開「整個月」低價圖表，每天的最低價一目了然；也可以在網站上把日期改成「最便宜月份」，讓它告訴你全年哪個月最便宜。</p>
+    <p><b>Google Flights：</b>進入後點「日期格網」和「價格走勢圖」，可以看前後幾週的價差；還能設定「追蹤價格」，降價時寄 Email 通知你。</p>
+    <p><b>Trip.com：</b>搜尋頁上方有「低價日曆」，左右滑動可看每天票價；常有信用卡或會員優惠碼，結帳前記得看促銷頁。</p>
+    <p><b>通用心法：</b>提早 1–3 個月訂、避開連假與週五日出發（週二三四通常較便宜）、廉航記得加計行李費再比價、比完價可到航空公司官網確認是否同價（官網改票較方便）。</p>
+  </div>
+</div>
+
+<script>
+// ===== 機場資料庫（代碼、名稱、城市、地區、英文關鍵字） =====
+const AP=[
+['TPE','桃園國際機場','台北','台灣','taipei taoyuan'],
+['TSA','台北松山機場','台北','台灣','taipei songshan'],
+['KHH','高雄小港機場','高雄','台灣','kaohsiung'],
+['RMQ','台中清泉崗機場','台中','台灣','taichung'],
+['TNN','台南機場','台南','台灣','tainan'],
+['CYI','嘉義機場','嘉義','台灣','chiayi'],
+['HUN','花蓮機場','花蓮','台灣','hualien'],
+['TTT','台東機場','台東','台灣','taitung'],
+['MZG','澎湖馬公機場','澎湖','台灣','penghu magong'],
+['KNH','金門機場','金門','台灣','kinmen'],
+['LZN','馬祖南竿機場','馬祖','台灣','matsu nangan'],
+['MFK','馬祖北竿機場','馬祖','台灣','matsu beigan'],
+['NRT','東京成田國際機場','東京','日本','tokyo narita'],
+['HND','東京羽田機場','東京','日本','tokyo haneda'],
+['IBR','茨城機場','茨城','日本','ibaraki'],
+['KIX','大阪關西國際機場','大阪','日本','osaka kansai'],
+['ITM','大阪伊丹機場','大阪','日本','osaka itami'],
+['UKB','神戶機場','神戶','日本','kobe'],
+['CTS','札幌新千歲機場','札幌','日本','sapporo chitose'],
+['HKD','函館機場','函館','日本','hakodate'],
+['AKJ','旭川機場','旭川','日本','asahikawa'],
+['OBO','帶廣機場','帶廣','日本','obihiro'],
+['KUH','釧路機場','釧路','日本','kushiro'],
+['MMB','女滿別機場','網走','日本','memanbetsu'],
+['SDJ','仙台機場','仙台','日本','sendai'],
+['AOJ','青森機場','青森','日本','aomori'],
+['AXT','秋田機場','秋田','日本','akita'],
+['GAJ','山形機場','山形','日本','yamagata'],
+['HNA','花卷機場','岩手','日本','hanamaki iwate'],
+['FKS','福島機場','福島','日本','fukushima'],
+['NGO','名古屋中部國際機場','名古屋','日本','nagoya chubu centrair'],
+['KMQ','小松機場','金澤','日本','komatsu kanazawa'],
+['TOY','富山機場','富山','日本','toyama'],
+['KIJ','新潟機場','新潟','日本','niigata'],
+['MMJ','松本機場','松本','日本','matsumoto'],
+['FSZ','靜岡機場','靜岡','日本','shizuoka'],
+['HIJ','廣島機場','廣島','日本','hiroshima'],
+['OKJ','岡山機場','岡山','日本','okayama'],
+['IZO','出雲機場','出雲','日本','izumo'],
+['YGJ','米子機場','米子','日本','yonago'],
+['UBJ','山口宇部機場','山口','日本','yamaguchi ube'],
+['TAK','高松機場','高松','日本','takamatsu'],
+['MYJ','松山機場（愛媛）','松山','日本','matsuyama ehime'],
+['KCZ','高知機場','高知','日本','kochi'],
+['TKS','德島機場','德島','日本','tokushima'],
+['FUK','福岡機場','福岡','日本','fukuoka'],
+['KKJ','北九州機場','北九州','日本','kitakyushu'],
+['HSG','佐賀機場','佐賀','日本','saga'],
+['NGS','長崎機場','長崎','日本','nagasaki'],
+['KMJ','熊本機場','熊本','日本','kumamoto'],
+['OIT','大分機場','大分','日本','oita'],
+['KMI','宮崎機場','宮崎','日本','miyazaki'],
+['KOJ','鹿兒島機場','鹿兒島','日本','kagoshima'],
+['OKA','沖繩那霸機場','沖繩','日本','okinawa naha'],
+['ISG','石垣機場','石垣島','日本','ishigaki'],
+['MMY','宮古機場','宮古島','日本','miyako'],
+['ICN','首爾仁川國際機場','首爾','韓國','seoul incheon'],
+['GMP','首爾金浦機場','首爾','韓國','seoul gimpo'],
+['PUS','釜山金海機場','釜山','韓國','busan gimhae'],
+['CJU','濟州機場','濟州島','韓國','jeju'],
+['TAE','大邱機場','大邱','韓國','daegu'],
+['CJJ','清州機場','清州','韓國','cheongju'],
+['KWJ','光州機場','光州','韓國','gwangju'],
+['MWX','務安機場','務安','韓國','muan'],
+['RSU','麗水機場','麗水','韓國','yeosu'],
+['USN','蔚山機場','蔚山','韓國','ulsan'],
+['YNY','襄陽機場','江原道','韓國','yangyang'],
+['HKG','香港國際機場','香港','港澳','hong kong'],
+['MFM','澳門國際機場','澳門','港澳','macau macao'],
+['PVG','上海浦東國際機場','上海','中國','shanghai pudong'],
+['SHA','上海虹橋機場','上海','中國','shanghai hongqiao'],
+['HGH','杭州蕭山機場','杭州','中國','hangzhou'],
+['NKG','南京祿口機場','南京','中國','nanjing'],
+['WUX','無錫碩放機場','無錫・蘇州','中國','wuxi suzhou'],
+['NGB','寧波機場','寧波','中國','ningbo'],
+['WNZ','溫州機場','溫州','中國','wenzhou'],
+['HFE','合肥機場','合肥','中國','hefei'],
+['FOC','福州長樂機場','福州','中國','fuzhou'],
+['XMN','廈門高崎機場','廈門','中國','xiamen'],
+['JJN','泉州晉江機場','泉州','中國','quanzhou jinjiang'],
+['TNA','濟南機場','濟南','中國','jinan'],
+['TAO','青島膠東機場','青島','中國','qingdao'],
+['PEK','北京首都國際機場','北京','中國','beijing capital'],
+['PKX','北京大興國際機場','北京','中國','beijing daxing'],
+['TSN','天津機場','天津','中國','tianjin'],
+['SJW','石家莊機場','石家莊','中國','shijiazhuang'],
+['TYN','太原機場','太原','中國','taiyuan'],
+['SHE','瀋陽機場','瀋陽','中國','shenyang'],
+['DLC','大連機場','大連','中國','dalian'],
+['CGQ','長春機場','長春','中國','changchun'],
+['HRB','哈爾濱機場','哈爾濱','中國','harbin'],
+['WUH','武漢天河機場','武漢','中國','wuhan'],
+['CSX','長沙黃花機場','長沙','中國','changsha'],
+['CGO','鄭州機場','鄭州','中國','zhengzhou'],
+['KHN','南昌機場','南昌','中國','nanchang'],
+['CAN','廣州白雲機場','廣州','中國','guangzhou baiyun'],
+['SZX','深圳寶安機場','深圳','中國','shenzhen'],
+['ZUH','珠海機場','珠海','中國','zhuhai'],
+['NNG','南寧機場','南寧','中國','nanning'],
+['KWL','桂林機場','桂林','中國','guilin'],
+['HAK','海口美蘭機場','海口','中國','haikou'],
+['SYX','三亞鳳凰機場','三亞','中國','sanya'],
+['TFU','成都天府國際機場','成都','中國','chengdu tianfu'],
+['CTU','成都雙流機場','成都','中國','chengdu shuangliu'],
+['CKG','重慶江北機場','重慶','中國','chongqing'],
+['XIY','西安咸陽機場','西安','中國','xian xianyang'],
+['KMG','昆明長水機場','昆明','中國','kunming'],
+['KWE','貴陽機場','貴陽','中國','guiyang'],
+['LHW','蘭州機場','蘭州','中國','lanzhou'],
+['URC','烏魯木齊機場','烏魯木齊','中國','urumqi'],
+['BKK','曼谷蘇凡納布機場','曼谷','泰國','bangkok suvarnabhumi'],
+['DMK','曼谷廊曼機場','曼谷','泰國','bangkok don mueang'],
+['CNX','清邁機場','清邁','泰國','chiang mai'],
+['HKT','普吉機場','普吉島','泰國','phuket'],
+['KBV','喀比機場','喀比','泰國','krabi'],
+['USM','蘇美島機場','蘇美島','泰國','koh samui'],
+['SIN','新加坡樟宜機場','新加坡','新加坡','singapore changi'],
+['KUL','吉隆坡國際機場','吉隆坡','馬來西亞','kuala lumpur'],
+['PEN','檳城機場','檳城','馬來西亞','penang'],
+['BKI','亞庇機場','沙巴','馬來西亞','kota kinabalu sabah'],
+['KCH','古晉機場','古晉','馬來西亞','kuching'],
+['MNL','馬尼拉機場','馬尼拉','菲律賓','manila'],
+['CEB','宿霧機場','宿霧','菲律賓','cebu'],
+['KLO','卡利博機場','長灘島','菲律賓','kalibo boracay'],
+['PPS','公主港機場','巴拉望','菲律賓','puerto princesa palawan'],
+['SGN','胡志明市機場','胡志明市','越南','ho chi minh saigon'],
+['HAN','河內內排機場','河內','越南','hanoi noi bai'],
+['DAD','峴港機場','峴港','越南','da nang'],
+['CXR','金蘭機場','芽莊','越南','cam ranh nha trang'],
+['PQC','富國島機場','富國島','越南','phu quoc'],
+['REP','暹粒吳哥機場','暹粒','柬埔寨','siem reap angkor'],
+['PNH','金邊機場','金邊','柬埔寨','phnom penh'],
+['VTE','永珍機場','永珍','寮國','vientiane'],
+['LPQ','龍坡邦機場','龍坡邦','寮國','luang prabang'],
+['RGN','仰光機場','仰光','緬甸','yangon'],
+['CGK','雅加達機場','雅加達','印尼','jakarta'],
+['DPS','峇里島機場','峇里島','印尼','bali denpasar'],
+['SUB','泗水機場','泗水','印尼','surabaya'],
+['BWN','汶萊機場','斯里巴卡旺','汶萊','brunei'],
+['DEL','德里英迪拉甘地機場','德里','印度','delhi'],
+['BOM','孟買機場','孟買','印度','mumbai'],
+['BLR','班加羅爾機場','班加羅爾','印度','bangalore bengaluru'],
+['CMB','可倫坡機場','可倫坡','斯里蘭卡','colombo'],
+['MLE','馬列機場','馬爾地夫','馬爾地夫','male maldives'],
+['KTM','加德滿都機場','加德滿都','尼泊爾','kathmandu'],
+['DXB','杜拜國際機場','杜拜','阿聯','dubai'],
+['AUH','阿布達比機場','阿布達比','阿聯','abu dhabi'],
+['DOH','杜哈哈馬德機場','杜哈','卡達','doha hamad'],
+['IST','伊斯坦堡機場','伊斯坦堡','土耳其','istanbul'],
+['TLV','特拉維夫機場','特拉維夫','以色列','tel aviv'],
+['LHR','倫敦希斯洛機場','倫敦','英國','london heathrow'],
+['LGW','倫敦蓋威克機場','倫敦','英國','london gatwick'],
+['MAN','曼徹斯特機場','曼徹斯特','英國','manchester'],
+['EDI','愛丁堡機場','愛丁堡','英國','edinburgh'],
+['DUB','都柏林機場','都柏林','愛爾蘭','dublin'],
+['CDG','巴黎戴高樂機場','巴黎','法國','paris charles de gaulle'],
+['AMS','阿姆斯特丹機場','阿姆斯特丹','荷蘭','amsterdam schiphol'],
+['BRU','布魯塞爾機場','布魯塞爾','比利時','brussels'],
+['FRA','法蘭克福機場','法蘭克福','德國','frankfurt'],
+['MUC','慕尼黑機場','慕尼黑','德國','munich'],
+['BER','柏林機場','柏林','德國','berlin'],
+['ZRH','蘇黎世機場','蘇黎世','瑞士','zurich'],
+['GVA','日內瓦機場','日內瓦','瑞士','geneva'],
+['VIE','維也納機場','維也納','奧地利','vienna'],
+['PRG','布拉格機場','布拉格','捷克','prague'],
+['BUD','布達佩斯機場','布達佩斯','匈牙利','budapest'],
+['WAW','華沙機場','華沙','波蘭','warsaw'],
+['FCO','羅馬機場','羅馬','義大利','rome fiumicino'],
+['MXP','米蘭機場','米蘭','義大利','milan malpensa'],
+['VCE','威尼斯機場','威尼斯','義大利','venice'],
+['MAD','馬德里機場','馬德里','西班牙','madrid'],
+['BCN','巴塞隆納機場','巴塞隆納','西班牙','barcelona'],
+['LIS','里斯本機場','里斯本','葡萄牙','lisbon'],
+['ATH','雅典機場','雅典','希臘','athens'],
+['CPH','哥本哈根機場','哥本哈根','丹麥','copenhagen'],
+['OSL','奧斯陸機場','奧斯陸','挪威','oslo'],
+['ARN','斯德哥爾摩機場','斯德哥爾摩','瑞典','stockholm'],
+['HEL','赫爾辛基機場','赫爾辛基','芬蘭','helsinki'],
+['KEF','雷克雅維克機場','冰島','冰島','reykjavik iceland keflavik'],
+['LAX','洛杉磯國際機場','洛杉磯','美國','los angeles'],
+['SFO','舊金山國際機場','舊金山','美國','san francisco'],
+['SEA','西雅圖機場','西雅圖','美國','seattle'],
+['SAN','聖地牙哥機場','聖地牙哥','美國','san diego'],
+['LAS','拉斯維加斯機場','拉斯維加斯','美國','las vegas'],
+['PDX','波特蘭機場','波特蘭','美國','portland'],
+['JFK','紐約甘迺迪機場','紐約','美國','new york jfk'],
+['EWR','紐約紐瓦克機場','紐約','美國','new york newark'],
+['BOS','波士頓機場','波士頓','美國','boston'],
+['IAD','華盛頓杜勒斯機場','華盛頓','美國','washington dulles'],
+['ORD','芝加哥歐海爾機場','芝加哥','美國','chicago ohare'],
+['DFW','達拉斯機場','達拉斯','美國','dallas'],
+['IAH','休士頓機場','休士頓','美國','houston'],
+['ATL','亞特蘭大機場','亞特蘭大','美國','atlanta'],
+['MIA','邁阿密機場','邁阿密','美國','miami'],
+['MCO','奧蘭多機場','奧蘭多','美國','orlando'],
+['DEN','丹佛機場','丹佛','美國','denver'],
+['HNL','檀香山機場','夏威夷','美國','honolulu hawaii'],
+['OGG','茂宜島機場','夏威夷','美國','maui kahului'],
+['GUM','關島機場','關島','美屬','guam'],
+['SPN','塞班機場','塞班島','美屬','saipan'],
+['YVR','溫哥華機場','溫哥華','加拿大','vancouver'],
+['YYZ','多倫多皮爾遜機場','多倫多','加拿大','toronto pearson'],
+['YUL','蒙特婁機場','蒙特婁','加拿大','montreal'],
+['YYC','卡加利機場','卡加利','加拿大','calgary'],
+['MEX','墨西哥城機場','墨西哥城','墨西哥','mexico city'],
+['CUN','坎昆機場','坎昆','墨西哥','cancun'],
+['SYD','雪梨機場','雪梨','澳洲','sydney'],
+['MEL','墨爾本機場','墨爾本','澳洲','melbourne'],
+['BNE','布里斯本機場','布里斯本','澳洲','brisbane'],
+['PER','伯斯機場','伯斯','澳洲','perth'],
+['ADL','阿得雷德機場','阿得雷德','澳洲','adelaide'],
+['OOL','黃金海岸機場','黃金海岸','澳洲','gold coast'],
+['CNS','凱恩斯機場','凱恩斯','澳洲','cairns'],
+['AKL','奧克蘭機場','奧克蘭','紐西蘭','auckland'],
+['CHC','基督城機場','基督城','紐西蘭','christchurch'],
+['WLG','威靈頓機場','威靈頓','紐西蘭','wellington'],
+['NAN','楠迪機場','斐濟','斐濟','nadi fiji'],
+['PPT','帕皮提機場','大溪地','法屬玻里尼西亞','papeete tahiti'],
+['CAI','開羅機場','開羅','埃及','cairo'],
+['JNB','約翰尼斯堡機場','約翰尼斯堡','南非','johannesburg'],
+['CPT','開普敦機場','開普敦','南非','cape town'],
+['NBO','奈洛比機場','奈洛比','肯亞','nairobi'],
+['GRU','聖保羅機場','聖保羅','巴西','sao paulo guarulhos'],
+['EZE','布宜諾斯艾利斯機場','布宜諾斯艾利斯','阿根廷','buenos aires'],
+['LIM','利馬機場','利馬','秘魯','lima'],
+['SCL','聖地牙哥機場（智利）','聖地牙哥','智利','santiago chile'],
+].map(([c,n,city,r,k])=>({c,n,city,r,k}));
+
+const byCode=Object.fromEntries(AP.map(a=>[a.c,a]));
+
+// 熱門國家分類（空白聚焦時顯示）
+const POP=[
+  ['🇯🇵','日本',['NRT','HND','KIX','CTS','FUK','OKA','NGO']],
+  ['🇰🇷','韓國',['ICN','GMP','PUS','CJU']],
+  ['🇭🇰','港澳',['HKG','MFM']],
+  ['🇨🇳','中國',['PVG','PEK','CAN','XMN']],
+  ['🇹🇭','泰國',['BKK','DMK','CNX','HKT']],
+  ['🇻🇳','越南',['SGN','HAN','DAD','PQC']],
+  ['🇸🇬','新加坡・馬來西亞',['SIN','KUL','PEN','BKI']],
+  ['🇵🇭','菲律賓',['MNL','CEB','KLO']],
+  ['🇮🇩','印尼',['DPS','CGK']],
+  ['🇺🇸','美國・關島',['LAX','SFO','JFK','HNL','GUM']],
+  ['🇪🇺','歐洲',['LHR','CDG','FRA','AMS','FCO']],
+  ['🇦🇺','紐澳',['SYD','MEL','BNE','AKL']],
+];
+
+// 依查詢產生「城市標題＋機場」的分組結果
+function findGroups(q){
+  q=q.trim();
+  if(!q) return POP.map(([flag,name,cs])=>({h:`${flag} ${name}`, sub:'熱門', list:cs.map(c=>byCode[c])}));
+  const ql=q.toLowerCase();
+  const hits=AP.filter(a=>
+    a.c.toLowerCase().startsWith(ql)||
+    a.n.includes(q)||a.city.includes(q)||a.r.includes(q)||
+    a.k.includes(ql)
+  ).slice(0,20);
+  const groups=[];
+  hits.forEach(a=>{
+    const key=a.city+'|'+a.r;
+    let g=groups.find(x=>x.key===key);
+    if(!g){ g={key, h:`📍 ${a.city}`, sub:a.r, list:[]}; groups.push(g); }
+    g.list.push(a);
+  });
+  return groups;
+}
+
+// ===== 城市瀏覽（兩層式選單用） =====
+const ZONE={'台灣':'台灣','日本':'日本','韓國':'韓國','港澳':'港澳','中國':'中國',
+'泰國':'東南亞','新加坡':'東南亞','馬來西亞':'東南亞','菲律賓':'東南亞','越南':'東南亞','柬埔寨':'東南亞','寮國':'東南亞','緬甸':'東南亞','印尼':'東南亞','汶萊':'東南亞',
+'印度':'南亞・中東','斯里蘭卡':'南亞・中東','馬爾地夫':'南亞・中東','尼泊爾':'南亞・中東','阿聯':'南亞・中東','卡達':'南亞・中東','土耳其':'南亞・中東','以色列':'南亞・中東',
+'英國':'歐洲','愛爾蘭':'歐洲','法國':'歐洲','荷蘭':'歐洲','比利時':'歐洲','德國':'歐洲','瑞士':'歐洲','奧地利':'歐洲','捷克':'歐洲','匈牙利':'歐洲','波蘭':'歐洲','義大利':'歐洲','西班牙':'歐洲','葡萄牙':'歐洲','希臘':'歐洲','丹麥':'歐洲','挪威':'歐洲','瑞典':'歐洲','芬蘭':'歐洲','冰島':'歐洲',
+'美國':'美洲','美屬':'美洲','加拿大':'美洲','墨西哥':'美洲',
+'澳洲':'紐澳・太平洋','紐西蘭':'紐澳・太平洋','斐濟':'紐澳・太平洋','法屬玻里尼西亞':'紐澳・太平洋',
+'埃及':'非洲・中南美','南非':'非洲・中南美','肯亞':'非洲・中南美','巴西':'非洲・中南美','阿根廷':'非洲・中南美','秘魯':'非洲・中南美','智利':'非洲・中南美'};
+const ZONES=['台灣','日本','韓國','港澳','中國','東南亞','南亞・中東','歐洲','美洲','紐澳・太平洋','非洲・中南美'];
+
+// 多機場城市的「所有機場」代碼（IATA 城市代碼）
+const METRO={'台北':'TPE','東京':'TYO','大阪':'OSA','首爾':'SEL','上海':'SHA','北京':'BJS','曼谷':'BKK','成都':'CTU','倫敦':'LON','紐約':'NYC'};
+
+const CITIES=[];
+AP.forEach(a=>{
+  let c=CITIES.find(x=>x.city===a.city&&x.r===a.r);
+  if(!c){ c={city:a.city, r:a.r, zone:ZONE[a.r]||'其他', list:[]}; CITIES.push(c); }
+  c.list.push(a);
+});
+const HOTC=['台北','東京','大阪','札幌','沖繩','首爾','香港','曼谷','新加坡','胡志明市','馬尼拉','峇里島'];
+
+// ===== 自動完成元件（Google Flights 風格） =====
+function apComp(boxId, defCode){
+  const box=document.getElementById(boxId);
+  const inp=box.querySelector('input');
+  const dd=box.querySelector('.dd');
+  let code=null, items=[], act=-1;
+  const close=()=>{dd.classList.add('hide'); act=-1;};
+  const paint=()=>dd.querySelectorAll('.it').forEach((el,i)=>{
+    el.classList.toggle('act',i===act);
+    if(i===act) el.scrollIntoView({block:'nearest'});
+  });
+  function bindRows(){
+    dd.querySelectorAll('.it').forEach(el=>{
+      el.onmousedown=e=>{e.preventDefault(); pick(items[+el.dataset.i]);};
+    });
+  }
+  // 打字搜尋：城市標題＋機場
+  function openSearch(groups){
+    items=groups.flatMap(g=>g.list);
+    if(!items.length){close();return;}
+    let i=0;
+    dd.innerHTML=groups.map(g=>
+      `<div class="grp">${g.h}<small>${g.sub}</small></div>`+
+      g.list.map(a=>
+        `<div class="it" data-i="${i++}"><span>✈️</span><span class="nm">${a.n}</span><span class="code">${a.c}</span></div>`
+      ).join('')
+    ).join('');
+    dd.classList.remove('hide'); act=-1; bindRows();
+  }
+  // 第一層：地區 → 城市格狀清單
+  function openCities(){
+    items=[]; act=-1;
+    const secs=[['🔥 熱門城市',HOTC.map(n=>CITIES.find(c=>c.city===n)).filter(Boolean)]]
+      .concat(ZONES.map(z=>[z,CITIES.filter(c=>c.zone===z)]));
+    dd.innerHTML=secs.map(([z,cs])=>cs.length?
+      `<div class="grp">${z}<small>${cs.length} 個城市</small></div>`+
+      `<div class="cityGrid">${cs.map(c=>
+        `<button type="button" class="cityChip" data-c="${c.city}|${c.r}">${c.city}</button>`).join('')}</div>`
+    :'').join('');
+    dd.classList.remove('hide');
+    dd.querySelectorAll('.cityChip').forEach(el=>{
+      el.onmousedown=e=>{
+        e.preventDefault();
+        const[city,r]=el.dataset.c.split('|');
+        openAirports(CITIES.find(c=>c.city===city&&c.r===r));
+      };
+    });
+  }
+  // 第二層：該城市的機場（多機場城市附「所有機場」）
+  function openAirports(c){
+    if(!c) return;
+    act=-1; items=[];
+    if(c.list.length>1 && METRO[c.city]) items.push({c:METRO[c.city], n:`${c.city}（所有機場）`});
+    items=items.concat(c.list);
+    let i=0;
+    dd.innerHTML=
+      `<div class="ddBack"><button type="button" class="bk">‹ 返回</button>${c.city}<small>${c.r}</small></div>`+
+      items.map(a=>{
+        const metro=a.n.includes('所有機場');
+        return `<div class="it${metro?' metro':''}" data-i="${i++}"><span>${metro?'🏙️':'✈️'}</span><span class="nm">${a.n}</span><span class="code">${a.c}</span></div>`;
+      }).join('');
+    dd.classList.remove('hide'); bindRows();
+    dd.querySelector('.bk').onmousedown=e=>{e.preventDefault(); openCities();};
+  }
+  function pick(a){ code=a.c; inp.value=`${a.n} ${a.c}`; close(); }
+  function show(){ const q=inp.value.trim(); (code||!q)?openCities():openSearch(findGroups(q)); }
+  inp.addEventListener('focus',()=>{ inp.select(); show(); });
+  inp.addEventListener('input',()=>{ code=null; show(); });
+  inp.addEventListener('blur',()=>setTimeout(close,150));
+  inp.addEventListener('keydown',e=>{
+    if(dd.classList.contains('hide')){ if(e.key==='Enter'){inp.blur(); search();} return; }
+    if(e.key==='ArrowDown'){act=Math.min(act+1,items.length-1); paint(); e.preventDefault();}
+    else if(e.key==='ArrowUp'){act=Math.max(act-1,0); paint(); e.preventDefault();}
+    else if(e.key==='Enter'){ if(items.length) pick(items[act<0?0:act]); e.preventDefault();}
+    else if(e.key==='Escape') close();
+  });
+  function get(){
+    if(code) return code;
+    const v=inp.value.trim().toUpperCase();
+    return /^[A-Z]{3}$/.test(v)?v:null;
+  }
+  function set(c){
+    const a=c?AP.find(x=>x.c===c):null;
+    const m=c&&!a?Object.entries(METRO).find(([,v])=>v===c):null;
+    if(a) pick(a);
+    else if(m) pick({c:m[1], n:`${m[0]}（所有機場）`});
+    else if(c){code=c; inp.value=c;}
+    else {code=null; inp.value='';}
+  }
+  if(defCode) set(defCode);
+  return {get,set};
+}
+const apF=apComp('apFrom','TPE');
+const apT=apComp('apTo',null);
+document.getElementById('swapBtn').onclick=()=>{
+  const a=apF.get(), b=apT.get();
+  apF.set(b); apT.set(a);
+};
+
+// ===== 人數步進器 =====
+let adults=1;
+const adVal=document.getElementById('adVal');
+document.getElementById('adMinus').onclick=()=>{ if(adults>1){adults--; adVal.textContent=adults;} };
+document.getElementById('adPlus').onclick=()=>{ if(adults<9){adults++; adVal.textContent=adults;} };
+
+// ===== 模式切換 =====
+let trip='rt', dateMode='exact';
+function bindSeg(id, cb){
+  document.querySelectorAll('#'+id+' button').forEach(b=>{
+    b.onclick=()=>{
+      document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on'); cb(b.dataset.v);
+    };
+  });
+}
+bindSeg('tripSeg', v=>{trip=v; refresh();});
+bindSeg('dateSeg', v=>{dateMode=v; refresh();});
+
+function refresh(){
+  const exact = dateMode==='exact';
+  document.getElementById('boxCal').classList.toggle('hide', !exact);
+  document.getElementById('boxMonth').classList.toggle('hide', exact);
+  document.getElementById('calLabel').textContent =
+    trip==='rt' ? '選擇日期（點第一下＝出發，點第二下＝回程）' : '選擇出發日期';
+  renderCal();
+}
+
+// ===== 合併日曆 =====
+const pad=n=>String(n).padStart(2,'0');
+const fmtD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+let selDep=null, selRet=null, calY, calM;
+const todayD=new Date(); todayD.setHours(0,0,0,0);
+
+(function(){
+  const d=new Date(); d.setDate(d.getDate()+14);
+  const r=new Date(d); r.setDate(r.getDate()+5);
+  selDep=fmtD(d); selRet=fmtD(r);
+  calY=d.getFullYear(); calM=d.getMonth();
+  const mEl=document.getElementById('month');
+  mEl.value=fmtD(d).slice(0,7);
+  mEl.min=fmtD(new Date()).slice(0,7);   // 不能選過去的月份
+})();
+
+document.getElementById('calPrev').onclick=()=>{
+  if(calY===todayD.getFullYear() && calM===todayD.getMonth()) return;  // 不翻到過去
+  calM--; if(calM<0){calM=11;calY--;} renderCal();
+};
+document.getElementById('calNext').onclick=()=>{calM++; if(calM>11){calM=0;calY++;} renderCal();};
+
+function pickDay(ds){
+  if(trip==='ow'){ selDep=ds; selRet=null; }
+  else if(!selDep || selRet){ selDep=ds; selRet=null; }
+  else if(ds<selDep){ selDep=ds; }
+  else { selRet=ds; }
+  renderCal();
+}
+
+function renderCal(){
+  const t=document.getElementById('calTitle');
+  if(!t) return;
+  t.textContent=`${calY} 年 ${calM+1} 月`;
+  const startDow=new Date(calY,calM,1).getDay();
+  const days=new Date(calY,calM+1,0).getDate();
+  let h=['日','一','二','三','四','五','六'].map(w=>`<span class="dow">${w}</span>`).join('');
+  for(let i=0;i<startDow;i++) h+='<span></span>';
+  for(let d=1;d<=days;d++){
+    const ds=calY+'-'+pad(calM+1)+'-'+pad(d);
+    if(new Date(calY,calM,d)<todayD){ h+=`<span class="day off">${d}</span>`; continue; }
+    let cls='day';
+    if(ds===selDep||ds===selRet) cls+=' sel';
+    else if(trip==='rt'&&selDep&&selRet&&ds>selDep&&ds<selRet) cls+=' mid';
+    h+=`<button type="button" class="${cls}" onclick="pickDay('${ds}')">${d}</button>`;
+  }
+  document.getElementById('calGrid').innerHTML=h;
+  document.getElementById('depDate').value=selDep||'';
+  document.getElementById('retDate').value=(trip==='rt'&&selRet)?selRet:'';
+  const sum=document.getElementById('calSum');
+  if(trip==='ow')
+    sum.innerHTML = selDep?`✈️ 出發：<b>${selDep}</b>`:'請點選出發日期';
+  else
+    sum.innerHTML = !selDep?'請點選出發日期'
+      :(selRet?`✈️ 出發：<b>${selDep}</b>　🛬 回程：<b>${selRet}</b>`
+              :`✈️ 出發：<b>${selDep}</b>　再點一下選回程日期`);
+}
+
+// ===== 產生搜尋連結 =====
+const yymmdd=s=>s.slice(2).replaceAll('-','');
+const yymm=s=>s.slice(2,7).replace('-','');
+
+function search(){
+  const err=document.getElementById('err'); err.textContent='';
+  const from=apF.get(), to=apT.get();
+  const cabin=document.getElementById('cabin').value;
+  const dep=document.getElementById('depDate').value;
+  const ret=document.getElementById('retDate').value;
+  const month=document.getElementById('month').value;
+
+  if(!from){err.textContent='請選擇出發地（可輸入城市名稱搜尋，例如「台北」）';return;}
+  if(!to){err.textContent='請選擇目的地（可輸入城市名稱搜尋，例如「東京」）';return;}
+  if(dateMode==='exact'){
+    if(!dep){err.textContent='請點選出發日期';return;}
+    if(trip==='rt'&&(!ret||ret<dep)){err.textContent='請點選回程日期';return;}
+  }else if(!month){err.textContent='請選擇出發月份';return;}
+
+  const L={};
+  const tripCls={economy:'y',premiumeconomy:'s',business:'c'};
+
+  if(dateMode==='exact'){
+    L.sky=`https://www.skyscanner.com.tw/transport/flights/${from}/${to}/${yymmdd(dep)}/`+
+      (trip==='rt'?`${yymmdd(ret)}/`:'')+
+      `?adultsv2=${adults}&cabinclass=${cabin}&rtn=${trip==='rt'?1:0}&preferdirects=false`;
+    L.trip=`https://tw.trip.com/flights/showfarefirst?dcity=${from.toLowerCase()}&acity=${to.toLowerCase()}`+
+      `&ddate=${dep}`+(trip==='rt'?`&rdate=${ret}`:'')+
+      `&triptype=${trip}&class=${tripCls[cabin]}&quantity=${adults}&lowpricesource=searchform&searchboxarg=t`;
+    const gq=trip==='rt'
+      ?`Flights from ${from} to ${to} on ${dep} through ${ret}`
+      :`One way flights from ${from} to ${to} on ${dep}`;
+    L.goog=`https://www.google.com/travel/flights?hl=zh-TW&curr=TWD&q=${encodeURIComponent(gq)}`;
+  }else{
+    L.sky=`https://www.skyscanner.com.tw/transport/flights/${from}/${to}/`+
+      `?adultsv2=${adults}&cabinclass=${cabin}&rtn=${trip==='rt'?1:0}`+
+      `&oym=${yymm(month)}`+(trip==='rt'?`&iym=${yymm(month)}`:'');
+  }
+
+  const monthMode = dateMode==='month';
+  const sites = monthMode
+    ? [['🔵','Skyscanner','直接打開「每月價格」日曆，每天標出最低票價，來回各一個月曆（整月彈性只有 Skyscanner 支援）', L.sky]]
+    : [
+        ['🔵','Skyscanner','依價格排序，留意「最佳」與「最便宜」標籤', L.sky],
+        ['🌈','Google Flights','點「日期格網」比前後幾天的價差，可設追蹤降價通知', L.goog],
+        ['🟠','Trip.com','頁面上方有低價日曆，左右滑動看每天票價，常有額外優惠碼', L.trip],
+      ];
+
+  document.getElementById('results').innerHTML =
+    `<h2>📊 ${from} → ${to}（${trip==='rt'?'來回':'單程'}・${monthMode?month+' 整月彈性':dep+(trip==='rt'?' ~ '+ret:'')}）</h2>`+
+    sites.map(([ico,name,tip,url])=>`
+      <div class="site">
+        <div class="ico">${ico}</div>
+        <div class="info"><b>${name}</b><p>${tip}</p></div>
+        <a class="btn" href="${url}" target="_blank" rel="noopener">搜最便宜 →</a>
+      </div>`).join('');
+  document.getElementById('results').scrollIntoView({behavior:'smooth'});
+}
+refresh();
+
+// PWA：上線（https）後註冊 service worker，支援離線開啟
+if('serviceWorker' in navigator && location.protocol==='https:')
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "便宜機票小工具",
+  "short_name": "便宜機票",
+  "description": "一次比價 Skyscanner、Google Flights、Trip.com 的便宜機票搜尋工具",
+  "lang": "zh-Hant",
+  "start_url": "./%E4%BE%BF%E5%AE%9C%E6%A9%9F%E7%A5%A8%E5%B0%8F%E5%B7%A5%E5%85%B7.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8ff",
+  "theme_color": "#1e88e5",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
